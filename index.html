@@ -978,7 +978,8 @@
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const currentUserId = tg?.initDataUnsafe?.user?.id;
-  const startParam = tg?.initDataUnsafe?.start_param || "";
+  const urlParams = new URLSearchParams(window.location.search);
+  const startParam = tg?.initDataUnsafe?.start_param || urlParams.get("tgWebAppStartParam") || "";
 
   function formatDateObj(d) {
     return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} (${DAYS_SHORT[d.getDay()]})`;
