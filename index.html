@@ -1514,11 +1514,18 @@
       return;
     }
 
-    const session = group.sessions[currentSessionIndex];
-    document.getElementById("sessionDateTitle").innerText = session.date;
-    document.getElementById("sessionTypeLabel").innerText = `${session.type} • ${group.scheduleText}`;
+    if (!group.sessions || !group.sessions.length) {
+      group.sessions = [{ id: "ses_" + Date.now(), date: getFormattedToday(), type: "Плановая тренировка", marks: {} }];
+      currentSessionIndex = 0;
+    }
 
-    if (!group.students.length) {
+    const session = group.sessions[currentSessionIndex] || group.sessions[0];
+    if (!session.marks) session.marks = {};
+
+    document.getElementById("sessionDateTitle").innerText = session.date || "—";
+    document.getElementById("sessionTypeLabel").innerText = `${session.type || "Тренировка"} • ${group.scheduleText || ""}`;
+
+    if (!group.students || !group.students.length) {
       document.getElementById("statsCounter").innerText = "В группе пока нет участников";
       listEl.innerHTML = `<div class="empty-state">Добавьте спортсменов во вкладке «Управление»</div>`;
       return;
@@ -1534,7 +1541,7 @@
       const hasExtra = session.extras && session.extras[st.id];
       const custom = (session.customData && session.customData[st.id]) || {};
 
-      const dayDiaries = coachDiariesCache.filter(d => d.student_id === st.id && d.date_str === session.date);
+      const dayDiaries = (coachDiariesCache || []).filter(d => d.student_id === st.id && d.date_str === session.date);
       let diaryPillHtml = "";
       if (dayDiaries.length > 0) {
         const latest = dayDiaries[0];
@@ -1580,14 +1587,16 @@
         present: { label: "Был", icon: "✅", cls: "status-present" },
         absent: { label: "Не был", icon: "❌", cls: "status-absent" },
         sick: { label: "Болеет", icon: "🤒", cls: "status-sick" }
-      }[status];
+      }[status] || { label: "Отм.", icon: "⬜", cls: "status-none" };
+
+      const birthShort = st.birth ? `${String(st.birth).slice(-2)} г.` : "";
 
       return `
         <div class="student-row" onclick="toggleStatus('${st.id}')">
           <div class="student-info">
             <div class="student-name-line">
               <span class="student-name">${st.name}</span>
-              <span class="student-meta">${String(st.birth).slice(-2)} г.</span>
+              ${birthShort ? `<span class="student-meta">${birthShort}</span>` : ""}
             </div>
             ${badgesHtml ? `<div class="student-badges-line">${badgesHtml}</div>` : ""}
           </div>
