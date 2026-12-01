@@ -945,7 +945,7 @@
 
 <script>
   // ==========================================
-  // НАСТРОЙКИ SUPABASE И БОТА
+  // 1. БАЗОВЫЕ КОНСТАНТЫ И ИНИЦИАЛИЗАЦИЯ
   // ==========================================
   const SUPABASE_URL = "https://egpminbmdimdrnofsiqh.supabase.co";
   const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVncG1pbmJtZGltZHJub2ZzaXFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1NDM1OTYsImV4cCI6MjExMTExOTU5Nn0.iicrPN8eU8A2CJNo-I6QYecMED1h8Kx83LI4hf1Z5mI";
@@ -975,11 +975,46 @@
     return formatDateObj(new Date());
   }
 
-  // ==========================================
-  // ОПРЕДЕЛЕНИЕ РОЛИ: ТРЕНЕР ИЛИ СПОРТСМЕН
-  // ==========================================
-  const isCoach = ALLOWED_IDS.includes(currentUserId);
+  // Переменные состояния тренера (объявлены ДО вызова initCoachApp)
+  const RECORD_ID = (currentUserId === 506132216) 
+    ? "main_coach_journal" 
+    : `coach_${currentUserId}`;
 
+  const defaultData = {
+    activeYear: "2026–2027",
+    years: {
+      "2026–2027": {
+        groups: [
+          {
+            id: "grp_start",
+            name: "Группа 1",
+            scheduleText: "3 тр/нед (Пн, Ср, Пт)",
+            students: [],
+            sessions: [
+              { id: "ses_start", date: getFormattedToday(), type: "Плановая тренировка", marks: {} }
+            ]
+          }
+        ]
+      }
+    }
+  };
+
+  let state = JSON.parse(localStorage.getItem(`canoe_cache_${RECORD_ID}`)) || defaultData;
+  let currentGroupIndex = 0;
+  let currentSessionIndex = 0;
+  let weekAnchorDate = new Date();
+  let saveTimeout = null;
+  let coachDiariesCache = [];
+  let coachBindingsMap = {};
+
+  // Переменные состояния спортсмена
+  let athleteProfile = null;
+  let selectedAthWorkType = "🛶 Вода / гребной";
+  let selectedAthFatigue = 5;
+
+  // ==========================================
+  // 2. ПРОВЕРКА ВХОДА И ВЫБОР РОЛИ
+  // ==========================================
   if (!currentUserId) {
     document.body.innerHTML = `
       <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; text-align:center; padding:20px; color:#f0f2f5;">
@@ -990,6 +1025,8 @@
     `;
     throw new Error("Opened outside Telegram");
   }
+
+  const isCoach = ALLOWED_IDS.includes(currentUserId);
 
   if (isCoach) {
     document.getElementById("coachApp").classList.remove("hidden");
@@ -1002,24 +1039,17 @@
   // =========================================================================
   // МОДУЛЬ 1: КАБИНЕТ СПОРТСМЕНА (ДНЕВНИК ТРЕНИРОВОК)
   // =========================================================================
-  let athleteProfile = null;
-  let selectedAthWorkType = "🛶 Вода / гребной";
-  let selectedAthFatigue = 5;
-
   async function initAthleteApp() {
     document.getElementById("athDateInput").value = getFormattedToday();
     renderFatigueButtons();
 
     try {
-      // 1. Проверяем, перешёл ли спортсмен по ссылке привязки от тренера
-      // Формат start_param: bind__main_coach_journal__st_1732123456
       if (startParam.startsWith("bind__")) {
         const parts = startParam.split("__");
         if (parts.length === 3) {
           const coachRecId = parts[1];
           const stId = parts[2];
 
-          // Ищем фамилию спортсмена в базе тренера
           const { data: coachRow } = await db
             .from("app_state")
             .select("data")
@@ -1046,7 +1076,6 @@
         }
       }
 
-      // 2. Загружаем привязку спортсмена
       const { data: binding, error } = await db
         .from("athlete_bindings")
         .select("*")
@@ -1184,10 +1213,6 @@
   // =========================================================================
   // МОДУЛЬ 2: КАБИНЕТ ТРЕНЕРА
   // =========================================================================
-  const RECORD_ID = (currentUserId === 506132216) 
-    ? "main_coach_journal" 
-    : `coach_${currentUserId}`;
-
   function parseSessionDateToObj(dateStr) {
     if (!dateStr) return new Date();
     const parts = dateStr.trim().split(/\s+/);
@@ -1200,35 +1225,6 @@
     const calYear = (monthIdx >= 8) ? yearParts[0] : (yearParts[1] || yearParts[0]);
     return new Date(calYear, monthIdx, day);
   }
-
-  const defaultData = {
-    activeYear: "2026–2027",
-    years: {
-      "2026–2027": {
-        groups: [
-          {
-            id: "grp_start",
-            name: "Группа 1",
-            scheduleText: "3 тр/нед (Пн, Ср, Пт)",
-            students: [],
-            sessions: [
-              { id: "ses_start", date: getFormattedToday(), type: "Плановая тренировка", marks: {} }
-            ]
-          }
-        ]
-      }
-    }
-  };
-
-  let state = JSON.parse(localStorage.getItem(`canoe_cache_${RECORD_ID}`)) || defaultData;
-  let currentGroupIndex = 0;
-  let currentSessionIndex = 0;
-  let weekAnchorDate = new Date();
-  let saveTimeout = null;
-
-  // Кэш дневников спортсменов и привязок для тренера
-  let coachDiariesCache = [];
-  let coachBindingsMap = {}; // student_id -> binding
 
   function initCoachApp() {
     document.getElementById("genMonthSelect").value = (new Date().getMonth() + 1) % 12;
@@ -1538,7 +1534,6 @@
       const hasExtra = session.extras && session.extras[st.id];
       const custom = (session.customData && session.customData[st.id]) || {};
 
-      // Проверяем наличие записей в дневнике спортсмена за выбранную дату
       const dayDiaries = coachDiariesCache.filter(d => d.student_id === st.id && d.date_str === session.date);
       let diaryPillHtml = "";
       if (dayDiaries.length > 0) {
