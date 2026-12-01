@@ -945,12 +945,28 @@
 
 <script>
   // ==========================================
-  // 1. БАЗОВЫЕ КОНСТАНТЫ И ИНИЦИАЛИЗАЦИЯ
+  // 1. ВСЕ КОНСТАНТЫ И ПЕРЕМЕННЫЕ (ДО ЗАПУСКА)
   // ==========================================
   const SUPABASE_URL = "https://egpminbmdimdrnofsiqh.supabase.co";
   const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVncG1pbmJtZGltZHJub2ZzaXFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1NDM1OTYsImV4cCI6MjExMTExOTU5Nn0.iicrPN8eU8A2CJNo-I6QYecMED1h8Kx83LI4hf1Z5mI";
   const BOT_USERNAME = "plan2026_bot";
   const ALLOWED_IDS = [506132216, 759855374];
+
+  const MONTHS_SHORT = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+  const DAYS_SHORT = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+  const MONTH_NAMES = {
+    "янв": "Январь", "фев": "Февраль", "мар": "Март", "апр": "Апрель",
+    "май": "Май", "июн": "Июнь", "июл": "Июль", "авг": "Август",
+    "сен": "Сентябрь", "окт": "Октябрь", "ноя": "Ноябрь", "дек": "Декабрь"
+  };
+  const ENV_CONFIG = {
+    water: { label: "Вода", unit: "км", icon: "🛶" },
+    ergo: { label: "Эргометр", unit: "км", icon: "🚣" },
+    gym: { label: "Зал / ОФП", unit: "ч", icon: "🏋️" },
+    cardio: { label: "Лыжи / Бег", unit: "км", icon: "🎿" },
+    pool: { label: "Бассейн", unit: "ч", icon: "🏊" },
+    test: { label: "Контрольная", unit: "", icon: "⏱️" }
+  };
 
   const tg = window.Telegram?.WebApp;
   if (tg) {
@@ -964,9 +980,6 @@
   const currentUserId = tg?.initDataUnsafe?.user?.id;
   const startParam = tg?.initDataUnsafe?.start_param || "";
 
-  const MONTHS_SHORT = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
-  const DAYS_SHORT = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
-
   function formatDateObj(d) {
     return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} (${DAYS_SHORT[d.getDay()]})`;
   }
@@ -975,7 +988,6 @@
     return formatDateObj(new Date());
   }
 
-  // Переменные состояния тренера (объявлены ДО вызова initCoachApp)
   const RECORD_ID = (currentUserId === 506132216) 
     ? "main_coach_journal" 
     : `coach_${currentUserId}`;
@@ -1004,10 +1016,10 @@
   let currentSessionIndex = 0;
   let weekAnchorDate = new Date();
   let saveTimeout = null;
+  let modalMode = "create";
   let coachDiariesCache = [];
   let coachBindingsMap = {};
 
-  // Переменные состояния спортсмена
   let athleteProfile = null;
   let selectedAthWorkType = "🛶 Вода / гребной";
   let selectedAthFatigue = 5;
@@ -1229,7 +1241,7 @@
   function initCoachApp() {
     document.getElementById("genMonthSelect").value = (new Date().getMonth() + 1) % 12;
     const initGroup = getCurrentGroup();
-    currentSessionIndex = initGroup ? Math.max(0, initGroup.sessions.length - 1) : 0;
+    currentSessionIndex = initGroup && initGroup.sessions ? Math.max(0, initGroup.sessions.length - 1) : 0;
     syncWeekAnchorToCurrentSession();
     renderAll();
     loadFromCloud();
@@ -1255,23 +1267,6 @@
         loadCoachDiariesAndBindings();
       })
       .subscribe();
-  }
-
-  
-
-  function syncWeekAnchorToCurrentSession() {
-    const g = getCurrentGroup();
-    if (g && g.sessions[currentSessionIndex]) {
-      weekAnchorDate = parseSessionDateToObj(g.sessions[currentSessionIndex].date);
-    } else {
-      weekAnchorDate = new Date();
-    }
-  }
-
-  function setSyncStatus(text, color = "var(--hint)") {
-    const el = document.getElementById("syncStatus");
-    el.innerText = text;
-    el.style.color = color;
   }
 
   async function loadCoachDiariesAndBindings() {
@@ -1305,6 +1300,21 @@
     }
   }
 
+  function syncWeekAnchorToCurrentSession() {
+    const g = getCurrentGroup();
+    if (g && g.sessions && g.sessions[currentSessionIndex]) {
+      weekAnchorDate = parseSessionDateToObj(g.sessions[currentSessionIndex].date);
+    } else {
+      weekAnchorDate = new Date();
+    }
+  }
+
+  function setSyncStatus(text, color = "var(--hint)") {
+    const el = document.getElementById("syncStatus");
+    el.innerText = text;
+    el.style.color = color;
+  }
+
   async function loadFromCloud() {
     setSyncStatus("⏳ Загрузка из облака...");
     try {
@@ -1335,7 +1345,6 @@
       renderAll();
     }
 
-    // Дневники загружаем отдельно, чтобы не блокировать основной журнал
     loadCoachDiariesAndBindings();
   }
 
@@ -1391,7 +1400,7 @@
 
     container.innerHTML = groups.map((g, idx) => `
       <div class="group-chip ${idx === currentGroupIndex ? "active" : ""}" onclick="selectGroup(${idx})">
-        ${g.name}<span class="group-badge">·${g.scheduleText.split(" ")[0]}</span>
+        ${g.name}<span class="group-badge">·${(g.scheduleText || "").split(" ")[0]}</span>
       </div>
     `).join("");
   }
@@ -1400,7 +1409,7 @@
     state.activeYear = year;
     currentGroupIndex = 0;
     const g = getCurrentGroup();
-    currentSessionIndex = g ? Math.max(0, g.sessions.length - 1) : 0;
+    currentSessionIndex = g && g.sessions ? Math.max(0, g.sessions.length - 1) : 0;
     syncWeekAnchorToCurrentSession();
     saveState();
     renderAll();
@@ -1411,7 +1420,7 @@
   function selectGroup(idx) {
     currentGroupIndex = idx;
     const g = getCurrentGroup();
-    currentSessionIndex = g ? Math.max(0, g.sessions.length - 1) : 0;
+    currentSessionIndex = g && g.sessions ? Math.max(0, g.sessions.length - 1) : 0;
     syncWeekAnchorToCurrentSession();
     renderAll();
     renderReport();
@@ -1423,7 +1432,7 @@
     if (!gridEl) return;
 
     const group = getCurrentGroup();
-    const activeSession = (group && group.sessions[currentSessionIndex]) ? group.sessions[currentSessionIndex] : null;
+    const activeSession = (group && group.sessions && group.sessions[currentSessionIndex]) ? group.sessions[currentSessionIndex] : null;
     const activeDateStr = activeSession ? activeSession.date : "";
 
     const base = new Date(weekAnchorDate);
@@ -1440,7 +1449,7 @@
       const dayName = DAYS_SHORT[d.getDay()];
       const dayNum = d.getDate();
 
-      const sessionIdx = group ? group.sessions.findIndex(s => s.date === formatted) : -1;
+      const sessionIdx = (group && group.sessions) ? group.sessions.findIndex(s => s.date === formatted) : -1;
       const hasSession = sessionIdx !== -1;
       const isActive = (formatted === activeDateStr);
 
@@ -1475,15 +1484,6 @@
       addExtraSession(formattedDate);
     }
   }
-
-  const ENV_CONFIG = {
-    water: { label: "Вода", unit: "км", icon: "🛶" },
-    ergo: { label: "Эргометр", unit: "км", icon: "🚣" },
-    gym: { label: "Зал / ОФП", unit: "ч", icon: "🏋️" },
-    cardio: { label: "Лыжи / Бег", unit: "км", icon: "🎿" },
-    pool: { label: "Бассейн", unit: "ч", icon: "🏊" },
-    test: { label: "Контрольная", unit: "", icon: "⏱️" }
-  };
 
   function openStudentDiaryModal(studentId, dateStr) {
     const group = getCurrentGroup();
@@ -1629,6 +1629,7 @@
   function toggleStatus(studentId) {
     const group = getCurrentGroup();
     const session = group.sessions[currentSessionIndex];
+    if (!session.marks) session.marks = {};
     const order = ["none", "present", "absent", "sick"];
     const current = session.marks[studentId] || "none";
     session.marks[studentId] = order[(order.indexOf(current) + 1) % order.length];
@@ -1659,6 +1660,7 @@
     const group = getCurrentGroup();
     if (!group || !group.students.length) return;
     const session = group.sessions[currentSessionIndex];
+    if (!session.marks) session.marks = {};
     group.students.forEach(st => session.marks[st.id] = "present");
     if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
     saveState();
@@ -1714,8 +1716,6 @@
     renderReport();
     alert(`Готово! Добавлено тренировок: ${addedCount}.`);
   }
-
-  let modalMode = "create";
 
   function toggleModalTestFields() {
     const env = document.getElementById("modalSessionEnv").value;
@@ -1829,6 +1829,7 @@
     const student = group.students.find(s => s.id === studentId);
     if (!session || !student) return;
 
+    if (!session.marks) session.marks = {};
     if (!session.customData) session.customData = {};
     const current = session.customData[studentId] || {};
     const isTest = (session.env === "test");
@@ -1913,14 +1914,8 @@
     renderReport();
   }
 
-  const MONTH_NAMES = {
-    "янв": "Январь", "фев": "Февраль", "мар": "Март", "апр": "Апрель",
-    "май": "Май", "июн": "Июнь", "июл": "Июль", "авг": "Август",
-    "сен": "Сентябрь", "окт": "Октябрь", "ноя": "Ноябрь", "дек": "Декабрь"
-  };
-
   function getSessionMonthKey(dateStr) {
-    const lower = dateStr.toLowerCase();
+    const lower = (dateStr || "").toLowerCase();
     for (const key of Object.keys(MONTH_NAMES)) {
       if (lower.includes(key)) return key;
     }
@@ -2008,7 +2003,7 @@
       let otherHours = 0;
 
       const cells = sessions.map(s => {
-        const m = s.marks[st.id];
+        const m = s.marks && s.marks[st.id];
         const hasExtra = s.extras && s.extras[st.id];
         if (hasExtra) extraCount++;
 
@@ -2116,7 +2111,7 @@
     group.students.forEach(st => {
       let attended = 0, extraCount = 0, waterKm = 0, ergoKm = 0, otherHours = 0;
       const row = sessions.map(s => {
-        const m = s.marks[st.id];
+        const m = s.marks && s.marks[st.id];
         const hasExtra = s.extras && s.extras[st.id];
         if (m === "present") {
           attended++;
@@ -2176,7 +2171,7 @@
               <div class="manage-item">
                 <div>
                   <div>
-                    <strong>${st.name}</strong> <small style="color:var(--hint)">(${st.birth})</small>
+                    <strong>${st.name}</strong> <small style="color:var(--hint)">(${st.birth || "—"})</small>
                     ${isBound ? `<span style="font-size:10px; color:var(--green); margin-left:4px;">● дневник</span>` : ""}
                     ${med && !med.isUrgent ? medHtml : ""}
                   </div>
@@ -2483,7 +2478,7 @@
         state = parsed;
         currentGroupIndex = 0;
         const g = getCurrentGroup();
-        currentSessionIndex = g ? Math.max(0, g.sessions.length - 1) : 0;
+        currentSessionIndex = g && g.sessions ? Math.max(0, g.sessions.length - 1) : 0;
         syncWeekAnchorToCurrentSession();
 
         saveState();
