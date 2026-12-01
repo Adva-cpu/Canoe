@@ -979,7 +979,9 @@
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const currentUserId = tg?.initDataUnsafe?.user?.id;
   const urlParams = new URLSearchParams(window.location.search);
-  const startParam = tg?.initDataUnsafe?.start_param || urlParams.get("tgWebAppStartParam") || "";
+ const urlSearch = new URLSearchParams(window.location.search);
+  const urlHash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const startParam = tg?.initDataUnsafe?.start_param || urlSearch.get("tgWebAppStartParam") || urlHash.get("tgWebAppStartParam") || "";
 
   function formatDateObj(d) {
     return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} (${DAYS_SHORT[d.getDay()]})`;
@@ -1052,41 +1054,66 @@
   // =========================================================================
   // МОДУЛЬ 1: КАБИНЕТ СПОРТСМЕНА (ДНЕВНИК ТРЕНИРОВОК)
   // =========================================================================
+ async function bindAthleteByCode(rawInput) {
+    const match = (rawInput || "").match(/bind__[a-zA-Z0-9_]+__[a-zA-Z0-9_]+/);
+    if (!match) return { ok: false, error: "Код не найден в ссылке" };
+
+    const parts = match[0].split("__");
+    const coachRecId = parts[1];
+    const stId = parts[2];
+
+    const { data: coachRow } = await db
+      .from("app_state")
+      .select("data")
+      .eq("id", coachRecId)
+      .maybeSingle();
+
+    let foundName = "Спортсмен";
+    if (coachRow && coachRow.data && coachRow.data.years) {
+      Object.values(coachRow.data.years).forEach(yObj => {
+        (yObj.groups || []).forEach(g => {
+          const st = (g.students || []).find(s => s.id === stId);
+          if (st) foundName = st.name;
+        });
+      });
+    }
+
+    const { error } = await db.from("athlete_bindings").upsert({
+      student_tg_id: currentUserId,
+      coach_record_id: coachRecId,
+      student_id: stId,
+      student_name: foundName,
+      updated_at: new Date().toISOString()
+    });
+
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  }
+
+  async function manualBindAthlete() {
+    const inputEl = document.getElementById("manualBindInput");
+    const errEl = document.getElementById("manualBindError");
+    if (!inputEl) return;
+
+    errEl.innerText = "⏳ Привязываем...";
+    const res = await bindAthleteByCode(inputEl.value.trim());
+    if (res.ok) {
+      location.reload();
+    } else {
+      errEl.innerText = "⚠️ Ошибка: " + res.error;
+    }
+  }
+
   async function initAthleteApp() {
     document.getElementById("athDateInput").value = getFormattedToday();
     renderFatigueButtons();
 
+    let bindDebugError = "";
+
     try {
-      if (startParam.startsWith("bind__")) {
-        const parts = startParam.split("__");
-        if (parts.length === 3) {
-          const coachRecId = parts[1];
-          const stId = parts[2];
-
-          const { data: coachRow } = await db
-            .from("app_state")
-            .select("data")
-            .eq("id", coachRecId)
-            .maybeSingle();
-
-          let foundName = "Спортсмен";
-          if (coachRow && coachRow.data && coachRow.data.years) {
-            Object.values(coachRow.data.years).forEach(yObj => {
-              (yObj.groups || []).forEach(g => {
-                const st = (g.students || []).find(s => s.id === stId);
-                if (st) foundName = st.name;
-              });
-            });
-          }
-
-          await db.from("athlete_bindings").upsert({
-            student_tg_id: currentUserId,
-            coach_record_id: coachRecId,
-            student_id: stId,
-            student_name: foundName,
-            updated_at: new Date().toISOString()
-          });
-        }
+      if (startParam.includes("bind__")) {
+        const res = await bindAthleteByCode(startParam);
+        if (!res.ok) bindDebugError = res.error;
       }
 
       const { data: binding, error } = await db
@@ -1099,14 +1126,17 @@
 
       if (!binding) {
         document.getElementById("athleteApp").innerHTML = `
-          <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:85vh; text-align:center; padding:24px;">
-            <div style="font-size:48px; margin-bottom:12px;">🔗</div>
+          <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:85vh; text-align:center; padding:24px;">
+            <div style="font-size:44px; margin-bottom:10px;">🔗</div>
             <h2 style="margin:0 0 8px 0; font-size:18px;">Профиль не привязан</h2>
-            <p style="color:#8b949e; font-size:13px; margin:0 0 16px 0; line-height:1.45;">
-              Попросите у тренера вашу персональную ссылку-приглашение и перейдите по ней один раз, чтобы открыть дневник.
+            <p style="color:#8b949e; font-size:13px; margin:0 0 14px 0; line-height:1.45;">
+              Если ссылка не сработала автоматически, вставьте её целиком сюда и нажмите «Привязать»:
             </p>
+            <input type="text" id="manualBindInput" class="input-field" placeholder="Вставьте ссылку от тренера..." style="max-width:300px;" />
+            <button class="btn-primary" style="max-width:300px; margin-bottom:10px;" onclick="manualBindAthlete()">Привязать профиль</button>
+            <div id="manualBindError" style="font-size:12px; color:#f87171; margin-bottom:12px;">${bindDebugError ? "⚠️ " + bindDebugError : ""}</div>
             <div style="background:#181b22; padding:8px 12px; border-radius:8px; font-size:11px; color:#8b949e; border:1px solid rgba(255,255,255,0.08);">
-              Ваш Telegram ID: ${currentUserId}
+              ID: ${currentUserId} • startParam: ${startParam || "пусто"}
             </div>
           </div>
         `;
@@ -1119,10 +1149,9 @@
       loadAthleteHistory();
     } catch (err) {
       console.error(err);
-      document.getElementById("athleteSubTitle").innerText = "⚠️ Ошибка загрузки профиля";
+      document.getElementById("athleteSubTitle").innerText = "⚠️ Ошибка: " + (err.message || "загрузка профиля");
     }
   }
-
   function selectAthWorkType(btn) {
     document.querySelectorAll("#athWorkTypeGrid .work-type-btn").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
