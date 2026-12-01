@@ -1257,34 +1257,7 @@
       .subscribe();
   }
 
-  async function loadCoachDiariesAndBindings() {
-    try {
-      const [diariesRes, bindingsRes] = await Promise.all([
-        db.from("athlete_diaries")
-          .select("*")
-          .eq("coach_record_id", RECORD_ID)
-          .order("created_at", { ascending: false })
-          .limit(400),
-        db.from("athlete_bindings")
-          .select("*")
-          .eq("coach_record_id", RECORD_ID)
-      ]);
-
-      if (diariesRes.data) {
-        coachDiariesCache = diariesRes.data;
-      }
-      if (bindingsRes.data) {
-        coachBindingsMap = {};
-        bindingsRes.data.forEach(b => {
-          coachBindingsMap[b.student_id] = b;
-        });
-      }
-      renderJournal();
-      renderSettings();
-    } catch (err) {
-      console.error("Ошибка загрузки дневников:", err);
-    }
-  }
+  
 
   function syncWeekAnchorToCurrentSession() {
     const g = getCurrentGroup();
@@ -1299,6 +1272,37 @@
     const el = document.getElementById("syncStatus");
     el.innerText = text;
     el.style.color = color;
+  }
+
+  async function loadCoachDiariesAndBindings() {
+    try {
+      const diariesRes = await db
+        .from("athlete_diaries")
+        .select("*")
+        .eq("coach_record_id", RECORD_ID)
+        .order("created_at", { ascending: false })
+        .limit(400);
+
+      if (!diariesRes.error && diariesRes.data) {
+        coachDiariesCache = diariesRes.data;
+      }
+
+      const bindingsRes = await db
+        .from("athlete_bindings")
+        .select("*")
+        .eq("coach_record_id", RECORD_ID);
+
+      if (!bindingsRes.error && bindingsRes.data) {
+        coachBindingsMap = {};
+        bindingsRes.data.forEach(b => {
+          coachBindingsMap[b.student_id] = b;
+        });
+      }
+      renderJournal();
+      renderSettings();
+    } catch (err) {
+      console.warn("Дневники пока недоступны:", err);
+    }
   }
 
   async function loadFromCloud() {
@@ -1316,7 +1320,7 @@
         state = data.data;
         localStorage.setItem(`canoe_cache_${RECORD_ID}`, JSON.stringify(state));
         const g = getCurrentGroup();
-        currentSessionIndex = g ? Math.max(0, g.sessions.length - 1) : 0;
+        currentSessionIndex = g && g.sessions ? Math.max(0, g.sessions.length - 1) : 0;
         syncWeekAnchorToCurrentSession();
         renderAll();
         renderReport();
@@ -1325,11 +1329,14 @@
       } else {
         await saveToCloudNow();
       }
-      await loadCoachDiariesAndBindings();
     } catch (err) {
       console.error("Ошибка загрузки:", err);
       setSyncStatus("⚠️ Офлайн (локальная копия)", "var(--orange)");
+      renderAll();
     }
+
+    // Дневники загружаем отдельно, чтобы не блокировать основной журнал
+    loadCoachDiariesAndBindings();
   }
 
   function saveState() {
