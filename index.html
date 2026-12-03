@@ -176,6 +176,21 @@
       background: #60a5fa;
       margin-top: 2px;
     }
+    .week-day-cell.has-diary:not(.has-session) {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.1);
+    }
+    .week-day-cell.has-diary:not(.has-session) .wd-num {
+      color: #4ade80;
+    }
+    .week-day-cell.has-diary:not(.has-session)::after {
+      content: "";
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #4ade80;
+      margin-top: 2px;
+    }
     .week-day-cell.active {
       background: var(--accent);
       border-color: var(--accent);
@@ -280,18 +295,18 @@
       align-items: center;
       padding: 7px 10px;
       border-bottom: 1px solid var(--border);
-      cursor: pointer;
       user-select: none;
       gap: 6px;
     }
     .student-row:last-child { border-bottom: none; }
-    .student-row:active { background: var(--card-hover); }
     .student-info {
       display: flex;
       flex-direction: column;
       min-width: 0;
       flex: 1;
+      cursor: pointer;
     }
+    .student-info:active { opacity: 0.8; }
     .student-name-line {
       display: flex;
       align-items: baseline;
@@ -327,8 +342,10 @@
       font-size: 11px;
       font-weight: 600;
       border: 1px solid var(--border);
+      cursor: pointer;
       transition: 0.15s;
     }
+    .status-box:active { transform: scale(0.97); }
     .status-none { color: var(--hint); background: var(--bg); }
     .status-present { background: rgba(34, 197, 94, 0.15); color: var(--green); border-color: rgba(34, 197, 94, 0.4); }
     .status-absent { background: rgba(239, 68, 68, 0.15); color: var(--red); border-color: rgba(239, 68, 68, 0.4); }
@@ -391,6 +408,14 @@
       font-weight: 500;
       min-width: 115px;
     }
+    .report-student-link {
+      color: #60a5fa;
+      text-decoration: underline;
+      text-decoration-style: dotted;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+    .report-student-link:active { opacity: 0.7; }
 
     /* Управление */
     .card-box {
@@ -497,16 +522,13 @@
     .tg-link-btn {
       display: inline-flex;
       align-items: center;
-      gap: 3px;
-      background: rgba(56, 189, 248, 0.15);
-      color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.35);
+      justify-content: center;
+      background: rgba(38, 165, 228, 0.16);
+      border: 1px solid rgba(38, 165, 228, 0.38);
       border-radius: 6px;
       padding: 4px 6px;
-      font-size: 11px;
-      font-weight: 600;
-      text-decoration: none;
       margin-right: 3px;
+      line-height: 1;
     }
     .med-badge-warn {
       display: inline-block;
@@ -603,6 +625,8 @@
       padding: 16px;
       width: 100%;
       max-width: 360px;
+      max-height: 85vh;
+      overflow-y: auto;
     }
     .modal-card h3 { margin: 0 0 10px 0; font-size: 15px; }
     .modal-actions {
@@ -671,7 +695,7 @@
       <h3>Новая запись о тренировке</h3>
 
       <label style="font-size:11px; color:var(--hint); display:block; margin-bottom:3px;">Дата тренировки</label>
-      <input type="text" id="athDateInput" class="input-field" placeholder="1 дек (Вт)" />
+      <input type="date" id="athDateInput" class="input-field" />
 
       <label style="font-size:11px; color:var(--hint); display:block; margin-bottom:4px;">Вид работы</label>
       <div class="work-type-grid" id="athWorkTypeGrid">
@@ -762,6 +786,7 @@
             <button class="add-session-btn" onclick="exportCSV()">📥 Excel (CSV)</button>
           </div>
         </div>
+        <div style="font-size:11px; color:var(--hint); margin-bottom:6px;">Нажмите на фамилию, чтобы открыть все отчёты дневника спортсмена.</div>
         <table id="reportTable"></table>
       </div>
     </div>
@@ -952,6 +977,8 @@
   const BOT_USERNAME = "plan2026_bot";
   const ALLOWED_IDS = [506132216, 759855374];
 
+  const TG_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="#26A5E4"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.161c-.18 1.897-.962 6.502-1.359 8.627-.168.9-.5 1.201-.82 1.23-.697.064-1.226-.461-1.901-.903-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.139-5.062 3.345-.479.329-.913.489-1.302.481-.428-.009-1.252-.242-1.865-.442-.752-.244-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.831-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635.099-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472z"/></svg>`;
+
   const MONTHS_SHORT = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
   const DAYS_SHORT = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
   const MONTH_NAMES = {
@@ -978,10 +1005,15 @@
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   const currentUserId = tg?.initDataUnsafe?.user?.id;
-  const urlParams = new URLSearchParams(window.location.search);
- const urlSearch = new URLSearchParams(window.location.search);
+
+  // Автоматический перехват startapp из всех возможных источников Telegram
+  const urlSearch = new URLSearchParams(window.location.search);
   const urlHash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-  const startParam = tg?.initDataUnsafe?.start_param || urlSearch.get("tgWebAppStartParam") || urlHash.get("tgWebAppStartParam") || "";
+  const startParam =
+    tg?.initDataUnsafe?.start_param ||
+    urlSearch.get("tgWebAppStartParam") ||
+    urlHash.get("tgWebAppStartParam") ||
+    "";
 
   function formatDateObj(d) {
     return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} (${DAYS_SHORT[d.getDay()]})`;
@@ -1054,9 +1086,9 @@
   // =========================================================================
   // МОДУЛЬ 1: КАБИНЕТ СПОРТСМЕНА (ДНЕВНИК ТРЕНИРОВОК)
   // =========================================================================
- async function bindAthleteByCode(rawInput) {
+  async function bindAthleteByCode(rawInput) {
     const match = (rawInput || "").match(/bind__[a-zA-Z0-9_]+__[a-zA-Z0-9_]+/);
-    if (!match) return { ok: false, error: "Код не найден в ссылке" };
+    if (!match) return { ok: false, error: "Код привязки не найден в ссылке" };
 
     const parts = match[0].split("__");
     const coachRecId = parts[1];
@@ -1105,7 +1137,9 @@
   }
 
   async function initAthleteApp() {
-    document.getElementById("athDateInput").value = getFormattedToday();
+    const now = new Date();
+    document.getElementById("athDateInput").value =
+      `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     renderFatigueButtons();
 
     let bindDebugError = "";
@@ -1130,13 +1164,13 @@
             <div style="font-size:44px; margin-bottom:10px;">🔗</div>
             <h2 style="margin:0 0 8px 0; font-size:18px;">Профиль не привязан</h2>
             <p style="color:#8b949e; font-size:13px; margin:0 0 14px 0; line-height:1.45;">
-              Если ссылка не сработала автоматически, вставьте её целиком сюда и нажмите «Привязать»:
+              Перейдите по персональной ссылке от тренера. Если она не сработала автоматически, вставьте её сюда:
             </p>
             <input type="text" id="manualBindInput" class="input-field" placeholder="Вставьте ссылку от тренера..." style="max-width:300px;" />
             <button class="btn-primary" style="max-width:300px; margin-bottom:10px;" onclick="manualBindAthlete()">Привязать профиль</button>
             <div id="manualBindError" style="font-size:12px; color:#f87171; margin-bottom:12px;">${bindDebugError ? "⚠️ " + bindDebugError : ""}</div>
             <div style="background:#181b22; padding:8px 12px; border-radius:8px; font-size:11px; color:#8b949e; border:1px solid rgba(255,255,255,0.08);">
-              ID: ${currentUserId} • startParam: ${startParam || "пусто"}
+              ID: ${currentUserId}
             </div>
           </div>
         `;
@@ -1149,9 +1183,10 @@
       loadAthleteHistory();
     } catch (err) {
       console.error(err);
-      document.getElementById("athleteSubTitle").innerText = "⚠️ Ошибка: " + (err.message || "загрузка профиля");
+      document.getElementById("athleteSubTitle").innerText = "⚠️ Ошибка загрузки профиля";
     }
   }
+
   function selectAthWorkType(btn) {
     document.querySelectorAll("#athWorkTypeGrid .work-type-btn").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
@@ -1182,9 +1217,15 @@
 
   async function submitAthleteDiary() {
     if (!athleteProfile) return;
-    const dateVal = document.getElementById("athDateInput").value.trim() || getFormattedToday();
-    const detailsVal = document.getElementById("athDetailsInput").value.trim();
 
+    const rawDate = document.getElementById("athDateInput").value;
+    let dateVal = getFormattedToday();
+    if (rawDate) {
+      const [y, m, d] = rawDate.split("-").map(Number);
+      dateVal = formatDateObj(new Date(y, m - 1, d));
+    }
+
+    const detailsVal = document.getElementById("athDetailsInput").value.trim();
     if (!detailsVal) {
       return alert("Напишите, что именно вы выполнили на тренировке.");
     }
@@ -1324,6 +1365,7 @@
         });
       }
       renderJournal();
+      renderReport();
       renderSettings();
     } catch (err) {
       console.warn("Дневники пока недоступны:", err);
@@ -1464,6 +1506,7 @@
     const group = getCurrentGroup();
     const activeSession = (group && group.sessions && group.sessions[currentSessionIndex]) ? group.sessions[currentSessionIndex] : null;
     const activeDateStr = activeSession ? activeSession.date : "";
+    const groupStudentIds = group && group.students ? group.students.map(s => s.id) : [];
 
     const base = new Date(weekAnchorDate);
     const dayOfWeek = base.getDay();
@@ -1481,14 +1524,18 @@
 
       const sessionIdx = (group && group.sessions) ? group.sessions.findIndex(s => s.date === formatted) : -1;
       const hasSession = sessionIdx !== -1;
+      const hasDiary = (coachDiariesCache || []).some(
+        item => item.date_str === formatted && groupStudentIds.includes(item.student_id)
+      );
       const isActive = (formatted === activeDateStr);
 
       let cls = "week-day-cell";
       if (hasSession) cls += " has-session";
+      if (hasDiary) cls += " has-diary";
       if (isActive) cls += " active";
 
       html += `
-        <div class="${cls}" onclick="onWeekDayClick('${formatted}', ${sessionIdx})">
+        <div class="${cls}" onclick="onWeekDayClick('${formatted}', ${sessionIdx}, ${hasDiary})">
           <span class="wd-name">${dayName}</span>
           <span class="wd-num">${dayNum}</span>
         </div>
@@ -1502,7 +1549,7 @@
     renderWeekStrip();
   }
 
-  function onWeekDayClick(formattedDate, sessionIdx) {
+  function onWeekDayClick(formattedDate, sessionIdx, hasDiary) {
     const group = getCurrentGroup();
     if (!group) return alert("Сначала создайте группу");
 
@@ -1510,9 +1557,45 @@
       currentSessionIndex = sessionIdx;
       weekAnchorDate = parseSessionDateToObj(formattedDate);
       renderJournal();
+    } else if (hasDiary) {
+      openOffDayDiariesModal(formattedDate);
     } else {
       addExtraSession(formattedDate);
     }
+  }
+
+  function openOffDayDiariesModal(dateStr) {
+    const group = getCurrentGroup();
+    if (!group) return;
+    const groupStudentIds = group.students.map(s => s.id);
+    const entries = (coachDiariesCache || []).filter(
+      d => d.date_str === dateStr && groupStudentIds.includes(d.student_id)
+    );
+
+    document.getElementById("diaryModalTitle").innerText = `📝 Самостоятельно • ${dateStr}`;
+    const listHtml = entries.map(e => {
+      const st = group.students.find(s => s.id === e.student_id);
+      const stName = st ? st.name : "Спортсмен";
+      return `
+        <div style="background:var(--bg); padding:10px; border-radius:8px; border:1px solid var(--border); margin-bottom:8px;">
+          <div style="font-weight:700; font-size:13px; margin-bottom:4px;">${stName}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <strong style="color:#60a5fa; font-size:12px;">${e.work_type}</strong>
+            <span style="font-size:11px; font-weight:700; padding:2px 6px; border-radius:5px; background:${e.fatigue >= 8 ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.2)'}; color:${e.fatigue >= 8 ? '#f87171' : '#fbbf24'};">
+              Усталость: ${e.fatigue}/10
+            </span>
+          </div>
+          <div style="white-space:pre-wrap; color:var(--text); font-size:12.5px;">${e.details}</div>
+        </div>
+      `;
+    }).join("");
+
+    document.getElementById("diaryModalBody").innerHTML = listHtml + `
+      <button class="btn-secondary" style="width:100%; margin-top:4px;" onclick="document.getElementById('diaryViewModal').classList.add('hidden'); addExtraSession('${dateStr}')">
+        + Создать общую тренировку на ${dateStr}
+      </button>
+    `;
+    document.getElementById("diaryViewModal").classList.remove("hidden");
   }
 
   function openStudentDiaryModal(studentId, dateStr) {
@@ -1536,6 +1619,43 @@
     `).join("");
 
     document.getElementById("diaryViewModal").classList.remove("hidden");
+  }
+
+  function openAllStudentDiariesModal(studentId) {
+    const group = getCurrentGroup();
+    const student = group ? group.students.find(s => s.id === studentId) : null;
+    const entries = (coachDiariesCache || []).filter(d => d.student_id === studentId);
+
+    document.getElementById("diaryModalTitle").innerText = `📓 Дневник: ${student ? student.name : "Спортсмен"}`;
+
+    if (!entries.length) {
+      document.getElementById("diaryModalBody").innerHTML = `
+        <div style="padding:14px 4px; text-align:center; color:var(--hint);">
+          Этот спортсмен ещё не отправлял записи в дневник.
+        </div>
+      `;
+    } else {
+      document.getElementById("diaryModalBody").innerHTML = entries.map(e => `
+        <div style="background:var(--bg); padding:10px; border-radius:8px; border:1px solid var(--border); margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:6px;">
+            <strong style="font-size:12.5px; color:var(--text);">${e.date_str}</strong>
+            <span style="font-size:11px; font-weight:700; padding:2px 6px; border-radius:5px; background:${e.fatigue >= 8 ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.2)'}; color:${e.fatigue >= 8 ? '#f87171' : '#fbbf24'};">
+              Усталость: ${e.fatigue}/10
+            </span>
+          </div>
+          <div style="color:#60a5fa; font-size:12px; font-weight:600; margin-bottom:5px;">${e.work_type}</div>
+          <div style="white-space:pre-wrap; color:var(--text); font-size:12.5px;">${e.details}</div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("diaryViewModal").classList.remove("hidden");
+  }
+
+  function handleStudentRowClick(studentId, dateStr, hasDiary) {
+    if (hasDiary) {
+      openStudentDiaryModal(studentId, dateStr);
+    }
   }
 
   function renderJournal() {
@@ -1579,8 +1699,9 @@
       const custom = (session.customData && session.customData[st.id]) || {};
 
       const dayDiaries = (coachDiariesCache || []).filter(d => d.student_id === st.id && d.date_str === session.date);
+      const hasDiary = dayDiaries.length > 0;
       let diaryPillHtml = "";
-      if (dayDiaries.length > 0) {
+      if (hasDiary) {
         const latest = dayDiaries[0];
         const highCls = latest.fatigue >= 8 ? " high-fatigue" : "";
         diaryPillHtml = `<span class="diary-pill${highCls}" onclick="event.stopPropagation(); openStudentDiaryModal('${st.id}', '${session.date}')">📝 ${latest.fatigue}/10</span>`;
@@ -1629,8 +1750,8 @@
       const birthShort = st.birth ? `${String(st.birth).slice(-2)} г.` : "";
 
       return `
-        <div class="student-row" onclick="toggleStatus('${st.id}')">
-          <div class="student-info">
+        <div class="student-row">
+          <div class="student-info" onclick="handleStudentRowClick('${st.id}', '${session.date}', ${hasDiary})">
             <div class="student-name-line">
               <span class="student-name">${st.name}</span>
               ${birthShort ? `<span class="student-meta">${birthShort}</span>` : ""}
@@ -1644,7 +1765,7 @@
             <button class="extra-btn ${hasExtra ? "active" : ""}" onclick="event.stopPropagation(); toggleExtra('${st.id}')">
               ${hasExtra ? "⭐" : "+1"}
             </button>
-            <div class="status-box ${cfg.cls}">
+            <div class="status-box ${cfg.cls}" onclick="event.stopPropagation(); toggleStatus('${st.id}')">
               <span>${cfg.icon}</span>
               <span>${cfg.label}</span>
             </div>
@@ -2014,7 +2135,7 @@
           }
           return `<td>${val ? `<strong style="color:var(--orange);">${val}</strong>` : "—"}</td>`;
         }).join("");
-        return `<tr><td>${st.name}</td>${cells}</tr>`;
+        return `<tr><td><span class="report-student-link" onclick="openAllStudentDiariesModal('${st.id}')">${st.name}</span></td>${cells}</tr>`;
       }).join("");
 
       document.getElementById("reportTable").innerHTML = thead + tbody;
@@ -2062,7 +2183,7 @@
       const totalAll = attended + extraCount;
 
       return `<tr>
-        <td>${st.name}</td>
+        <td><span class="report-student-link" onclick="openAllStudentDiariesModal('${st.id}')">${st.name}</span></td>
         ${cells}
         <td style="color:#c084fc; font-weight:600;">${extraCount ? "+" + extraCount : "0"}</td>
         <td><strong>${totalAll}</strong></td>
@@ -2167,7 +2288,7 @@
     const inviteUrl = `https://t.me/${BOT_USERNAME}?startapp=bind__${RECORD_ID}__${studentId}`;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(inviteUrl).then(() => {
-        alert(`🔗 Ссылка для «${studentName}» скопирована!\n\nОтправьте её спортсмену в Telegram. Когда он перейдёт по ней, его дневник привяжется к вашему журналу:\n\n${inviteUrl}`);
+        alert(`🔗 Ссылка для «${studentName}» скопирована!\n\nОтправьте её спортсмену в Telegram. Когда он нажмёт на неё, дневник привяжется автоматически:\n\n${inviteUrl}`);
       }).catch(() => {
         prompt(`Скопируйте ссылку для «${studentName}»:`, inviteUrl);
       });
@@ -2209,7 +2330,7 @@
                 </div>
                 <div style="display:flex; align-items:center;">
                   <button class="edit-btn" title="Ссылка на дневник для спортсмена" onclick="copyStudentInviteLink('${st.id}', '${st.name.replace(/'/g, "\\'")}')">🔗</button>
-                  ${tgUrl ? `<button type="button" class="tg-link-btn" style="cursor:pointer;" onclick="event.stopPropagation(); openTgChat('${tgUrl}')">✈️</button>` : ""}
+                  ${tgUrl ? `<button type="button" class="tg-link-btn" title="Открыть чат в Telegram" style="cursor:pointer;" onclick="event.stopPropagation(); openTgChat('${tgUrl}')">${TG_ICON_SVG}</button>` : ""}
                   <button class="edit-btn" title="Перевести в другую группу" onclick="transferStudent('${st.id}')">↗️</button>
                   <button class="edit-btn" title="Редактировать" onclick="editStudent('${st.id}')">✏️</button>
                   <button class="del-btn" onclick="deleteStudent('${st.id}')">✕</button>
